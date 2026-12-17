@@ -1,0 +1,1287 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Chat - Ollama Client</title>
+<style>
+  :root {
+    --bg-primary: #0f0f1a;
+    --bg-secondary: #1a1a2e;
+    --bg-tertiary: #25253d;
+    --bg-hover: #2d2d4a;
+    --accent: #10a37f;
+    --accent-hover: #0d8a6a;
+    --accent-glow: rgba(16, 163, 127, 0.3);
+    --text-primary: #e8e8f0;
+    --text-secondary: #9a9ab0;
+    --text-muted: #6a6a80;
+    --border: #2e2e48;
+    --success: #22c55e;
+    --danger: #ef4444;
+    --warning: #f59e0b;
+    --user-bubble: #10a37f;
+    --ai-bubble: #25253d;
+    --radius: 16px;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    height: 100vh;
+    display: flex;
+    overflow: hidden;
+  }
+
+  /* ===== SIDEBAR ===== */
+  .sidebar {
+    width: 320px;
+    background: var(--bg-secondary);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    transition: transform 0.3s ease;
+    z-index: 100;
+  }
+
+  .sidebar-header {
+    padding: 20px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .logo {
+    width: 40px;
+    height: 40px;
+    background: linear-gradient(135deg, var(--accent), #34d399);
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    box-shadow: 0 0 20px var(--accent-glow);
+  }
+
+  .logo-title {
+    font-size: 18px;
+    font-weight: 700;
+    background: linear-gradient(135deg, #fff, #34d399);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+  .logo-subtitle {
+    font-size: 11px;
+    color: var(--text-muted);
+  }
+
+  .sidebar-scroll {
+    flex: 1;
+    overflow-y: auto;
+    padding: 16px;
+  }
+
+  .sidebar-scroll::-webkit-scrollbar { width: 6px; }
+  .sidebar-scroll::-webkit-scrollbar-thumb {
+    background: var(--bg-tertiary);
+    border-radius: 3px;
+  }
+
+  .section { margin-bottom: 24px; }
+
+  .section-title {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--text-muted);
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .section-title .dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--accent);
+  }
+
+  .input-group { margin-bottom: 10px; }
+
+  .input-group label {
+    display: block;
+    font-size: 12px;
+    color: var(--text-secondary);
+    margin-bottom: 6px;
+    font-weight: 500;
+  }
+
+  .input-wrapper { position: relative; }
+
+  .input-wrapper input,
+  .input-wrapper textarea,
+  .input-wrapper select {
+    width: 100%;
+    background: var(--bg-primary);
+    border: 1px solid var(--border);
+    color: var(--text-primary);
+    padding: 10px 12px;
+    border-radius: 10px;
+    font-size: 13px;
+    font-family: inherit;
+    transition: all 0.2s;
+    outline: none;
+  }
+
+  .input-wrapper input:focus,
+  .input-wrapper textarea:focus,
+  .input-wrapper select:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-glow);
+  }
+
+  .input-wrapper textarea {
+    resize: vertical;
+    min-height: 80px;
+    line-height: 1.5;
+  }
+
+  .input-wrapper select {
+    cursor: pointer;
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%239a9ab0' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 12px center;
+    padding-right: 36px;
+  }
+
+  .btn {
+    width: 100%;
+    padding: 11px 16px;
+    border: none;
+    border-radius: 10px;
+    font-size: 13px;
+    font-weight: 600;
+    font-family: inherit;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
+
+  .btn-primary {
+    background: var(--accent);
+    color: #fff;
+    box-shadow: 0 4px 15px var(--accent-glow);
+  }
+
+  .btn-primary:hover {
+    background: var(--accent-hover);
+    transform: translateY(-1px);
+    box-shadow: 0 6px 20px var(--accent-glow);
+  }
+
+  .btn-secondary {
+    background: var(--bg-tertiary);
+    color: var(--text-primary);
+    border: 1px solid var(--border);
+  }
+
+  .btn-secondary:hover {
+    background: var(--bg-hover);
+    border-color: var(--accent);
+  }
+
+  .btn-danger {
+    background: rgba(239, 68, 68, 0.1);
+    color: var(--danger);
+    border: 1px solid rgba(239, 68, 68, 0.3);
+  }
+
+  .btn-danger:hover { background: rgba(239, 68, 68, 0.2); }
+
+  .btn-sm { padding: 8px 12px; font-size: 12px; }
+
+  .status-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    padding: 5px 10px;
+    border-radius: 20px;
+    background: var(--bg-primary);
+    border: 1px solid var(--border);
+    color: var(--text-muted);
+    margin-top: 8px;
+  }
+
+  .status-badge.connected {
+    color: var(--success);
+    border-color: rgba(34, 197, 94, 0.3);
+    background: rgba(34, 197, 94, 0.08);
+  }
+
+  .status-badge.error {
+    color: var(--danger);
+    border-color: rgba(239, 68, 68, 0.3);
+    background: rgba(239, 68, 68, 0.08);
+  }
+
+  .status-badge.checking {
+    color: var(--warning);
+    border-color: rgba(245, 158, 11, 0.3);
+    background: rgba(245, 158, 11, 0.08);
+  }
+
+  .status-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+    animation: pulse 2s infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.4; }
+  }
+
+  .divider {
+    height: 1px;
+    background: var(--border);
+    margin: 16px 0;
+  }
+
+  /* ===== MODEL LIST ===== */
+  .model-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    max-height: 200px;
+    overflow-y: auto;
+    padding: 4px;
+    background: var(--bg-primary);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    min-height: 60px;
+  }
+
+  .model-list::-webkit-scrollbar { width: 4px; }
+  .model-list::-webkit-scrollbar-thumb {
+    background: var(--bg-tertiary);
+    border-radius: 2px;
+  }
+
+  .model-item {
+    padding: 8px 10px;
+    border-radius: 8px;
+    font-size: 12px;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    color: var(--text-secondary);
+    border: 1px solid transparent;
+  }
+
+  .model-item:hover {
+    background: var(--bg-tertiary);
+    color: var(--text-primary);
+  }
+
+  .model-item.active {
+    background: rgba(16, 163, 127, 0.15);
+    color: var(--accent);
+    border-color: rgba(16, 163, 127, 0.3);
+    font-weight: 600;
+  }
+
+  .model-item .model-size {
+    font-size: 10px;
+    color: var(--text-muted);
+    background: var(--bg-secondary);
+    padding: 2px 6px;
+    border-radius: 4px;
+  }
+
+  .model-item.active .model-size {
+    background: rgba(16, 163, 127, 0.2);
+    color: var(--accent);
+  }
+
+  .model-empty {
+    padding: 16px;
+    text-align: center;
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+
+  /* ===== MAIN CHAT ===== */
+  .main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    background: var(--bg-primary);
+    position: relative;
+    min-width: 0;
+  }
+
+  .chat-header {
+    padding: 16px 24px;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg-secondary);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    backdrop-filter: blur(10px);
+  }
+
+  .chat-header-left {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .menu-toggle {
+    display: none;
+    background: none;
+    border: none;
+    color: var(--text-primary);
+    font-size: 20px;
+    cursor: pointer;
+    padding: 6px;
+    border-radius: 8px;
+  }
+
+  .menu-toggle:hover { background: var(--bg-tertiary); }
+
+  .chat-title { font-size: 16px; font-weight: 600; }
+  .chat-subtitle { font-size: 12px; color: var(--text-muted); }
+
+  .model-badge {
+    font-size: 11px;
+    padding: 5px 12px;
+    border-radius: 20px;
+    background: linear-gradient(135deg, var(--accent), #34d399);
+    color: #fff;
+    font-weight: 600;
+  }
+
+  .chat-messages {
+    flex: 1;
+    overflow-y: auto;
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    scroll-behavior: smooth;
+  }
+
+  .chat-messages::-webkit-scrollbar { width: 8px; }
+  .chat-messages::-webkit-scrollbar-thumb {
+    background: var(--bg-tertiary);
+    border-radius: 4px;
+  }
+
+  .welcome-screen {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 40px;
+    animation: fadeIn 0.5s ease;
+  }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .welcome-icon {
+    width: 80px;
+    height: 80px;
+    background: linear-gradient(135deg, var(--accent), #34d399);
+    border-radius: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 40px;
+    margin-bottom: 24px;
+    box-shadow: 0 0 40px var(--accent-glow);
+    animation: float 3s ease-in-out infinite;
+  }
+
+  @keyframes float {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-8px); }
+  }
+
+  .welcome-title {
+    font-size: 28px;
+    font-weight: 700;
+    margin-bottom: 12px;
+    background: linear-gradient(135deg, #fff, #34d399);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+  .welcome-text {
+    color: var(--text-secondary);
+    font-size: 14px;
+    max-width: 460px;
+    line-height: 1.6;
+    margin-bottom: 32px;
+  }
+
+  .suggestions {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+    max-width: 520px;
+    width: 100%;
+  }
+
+  .suggestion {
+    background: var(--bg-secondary);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px 16px;
+    cursor: pointer;
+    transition: all 0.2s;
+    text-align: left;
+    color: var(--text-primary);
+    font-size: 13px;
+    font-family: inherit;
+  }
+
+  .suggestion:hover {
+    border-color: var(--accent);
+    background: var(--bg-tertiary);
+    transform: translateY(-2px);
+    box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+  }
+
+  .suggestion-icon {
+    font-size: 16px;
+    margin-bottom: 6px;
+    display: block;
+  }
+
+  .message {
+    display: flex;
+    gap: 12px;
+    max-width: 85%;
+    animation: messageIn 0.3s ease;
+  }
+
+  @keyframes messageIn {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .message.user {
+    align-self: flex-end;
+    flex-direction: row-reverse;
+  }
+
+  .message.assistant { align-self: flex-start; }
+
+  .avatar {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    flex-shrink: 0;
+  }
+
+  .message.user .avatar {
+    background: var(--user-bubble);
+    color: #fff;
+  }
+
+  .message.assistant .avatar {
+    background: linear-gradient(135deg, var(--accent), #34d399);
+    color: #fff;
+  }
+
+  .bubble {
+    padding: 12px 16px;
+    border-radius: var(--radius);
+    font-size: 14px;
+    line-height: 1.6;
+    word-wrap: break-word;
+    overflow-wrap: break-word;
+    white-space: pre-wrap;
+  }
+
+  .message.user .bubble {
+    background: var(--user-bubble);
+    color: #fff;
+    border-bottom-right-radius: 4px;
+  }
+
+  .message.assistant .bubble {
+    background: var(--ai-bubble);
+    border: 1px solid var(--border);
+    border-bottom-left-radius: 4px;
+  }
+
+  .bubble code {
+    background: var(--bg-primary);
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-family: 'Consolas', 'Monaco', monospace;
+    font-size: 12px;
+    color: #34d399;
+  }
+
+  .bubble pre {
+    background: var(--bg-primary);
+    padding: 12px;
+    border-radius: 8px;
+    overflow-x: auto;
+    margin: 8px 0;
+    border: 1px solid var(--border);
+  }
+
+  .bubble pre code {
+    background: none;
+    padding: 0;
+    color: var(--text-primary);
+  }
+
+  .typing-indicator {
+    display: flex;
+    gap: 4px;
+    padding: 4px 0;
+  }
+
+  .typing-indicator span {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--text-muted);
+    animation: typing 1.4s infinite;
+  }
+
+  .typing-indicator span:nth-child(2) { animation-delay: 0.2s; }
+  .typing-indicator span:nth-child(3) { animation-delay: 0.4s; }
+
+  @keyframes typing {
+    0%, 60%, 100% { transform: translateY(0); opacity: 0.4; }
+    30% { transform: translateY(-8px); opacity: 1; }
+  }
+
+  /* ===== INPUT AREA ===== */
+  .chat-input-area {
+    padding: 16px 24px 24px;
+    background: var(--bg-primary);
+    border-top: 1px solid var(--border);
+  }
+
+  .input-container {
+    display: flex;
+    align-items: flex-end;
+    gap: 10px;
+    background: var(--bg-secondary);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 8px;
+    transition: all 0.2s;
+  }
+
+  .input-container:focus-within {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-glow);
+  }
+
+  .chat-input {
+    flex: 1;
+    background: none;
+    border: none;
+    color: var(--text-primary);
+    font-size: 14px;
+    font-family: inherit;
+    resize: none;
+    padding: 8px 10px;
+    max-height: 150px;
+    outline: none;
+    line-height: 1.5;
+  }
+
+  .chat-input::placeholder { color: var(--text-muted); }
+
+  .send-btn {
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+    background: var(--accent);
+    border: none;
+    color: #fff;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s;
+    flex-shrink: 0;
+  }
+
+  .send-btn:hover:not(:disabled) {
+    background: var(--accent-hover);
+    transform: scale(1.05);
+    box-shadow: 0 0 15px var(--accent-glow);
+  }
+
+  .send-btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+
+  .input-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 8px;
+    font-size: 11px;
+    color: var(--text-muted);
+  }
+
+  .clear-btn {
+    background: none;
+    border: none;
+    color: var(--text-muted);
+    cursor: pointer;
+    font-size: 11px;
+    font-family: inherit;
+    padding: 4px 8px;
+    border-radius: 6px;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .clear-btn:hover {
+    color: var(--danger);
+    background: rgba(239, 68, 68, 0.1);
+  }
+
+  /* ===== OVERLAY ===== */
+  .overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.5);
+    z-index: 99;
+  }
+
+  /* ===== RESPONSIVE ===== */
+  @media (max-width: 768px) {
+    .sidebar {
+      position: fixed;
+      left: 0;
+      top: 0;
+      height: 100vh;
+      transform: translateX(-100%);
+    }
+    .sidebar.open { transform: translateX(0); }
+    .overlay.show { display: block; }
+    .menu-toggle { display: block; }
+    .suggestions { grid-template-columns: 1fr; }
+    .message { max-width: 95%; }
+    .welcome-title { font-size: 22px; }
+  }
+
+  /* ===== TOAST ===== */
+  .toast {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%) translateY(100px);
+    background: var(--bg-tertiary);
+    border: 1px solid var(--border);
+    padding: 12px 20px;
+    border-radius: 12px;
+    font-size: 13px;
+    z-index: 200;
+    transition: transform 0.3s ease;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.4);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    max-width: 90vw;
+  }
+
+  .toast.show { transform: translateX(-50%) translateY(0); }
+
+  .toast.success {
+    border-color: rgba(34, 197, 94, 0.5);
+    color: var(--success);
+  }
+
+  .toast.error {
+    border-color: rgba(239, 68, 68, 0.5);
+    color: var(--danger);
+  }
+</style>
+</head>
+<body>
+
+<!-- OVERLAY -->
+<div class="overlay" id="overlay" onclick="toggleSidebar()"></div>
+
+<!-- SIDEBAR -->
+<aside class="sidebar" id="sidebar">
+  <div class="sidebar-header">
+    <div class="logo">🦙</div>
+    <div>
+      <div class="logo-title">Ollama Chat</div>
+      <div class="logo-subtitle">Local AI Client</div>
+    </div>
+  </div>
+
+  <div class="sidebar-scroll">
+    <!-- KONEKSI OLLAMA -->
+    <div class="section">
+      <div class="section-title"><span class="dot"></span> Koneksi Ollama</div>
+      <div class="input-group">
+        <label>Base URL</label>
+        <div class="input-wrapper">
+          <input type="text" id="baseUrl" value="http://localhost:11434" placeholder="http://localhost:11434">
+        </div>
+      </div>
+      <button class="btn btn-primary btn-sm" onclick="checkConnection()">
+        🔌 Cek Koneksi
+      </button>
+      <div class="status-badge" id="connStatus">
+        <span class="status-dot"></span>
+        <span id="connStatusText">Belum dicek</span>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- MODEL LIST -->
+    <div class="section">
+      <div class="section-title"><span class="dot"></span> Model Tersedia</div>
+      <button class="btn btn-secondary btn-sm" onclick="loadModels()" style="margin-bottom:8px;">
+        🔄 Muat Ulang Model
+      </button>
+      <div class="model-list" id="modelList">
+        <div class="model-empty">Klik "Muat Ulang Model" untuk melihat model</div>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- SETTINGS PROMPT -->
+    <div class="section">
+      <div class="section-title"><span class="dot"></span> Pengaturan Prompt</div>
+      
+      <div class="input-group">
+        <label>System Prompt</label>
+        <div class="input-wrapper">
+          <textarea id="systemPrompt" placeholder="Kamu adalah asisten AI yang membantu...">Kamu adalah asisten AI yang membantu, ramah, dan menjawab dalam Bahasa Indonesia yang baik dan benar.</textarea>
+        </div>
+      </div>
+
+      <div class="input-group">
+        <label>Temperature: <span id="tempValue">0.7</span></label>
+        <div class="input-wrapper">
+          <input type="range" id="temperature" min="0" max="2" step="0.1" value="0.7" style="width:100%; padding:8px 0; background:transparent; border:none; box-shadow:none;">
+        </div>
+      </div>
+
+      <div class="input-group">
+        <label>Context Length (num_ctx)</label>
+        <div class="input-wrapper">
+          <input type="number" id="numCtx" value="4096" min="512" max="32768" step="512">
+        </div>
+      </div>
+
+      <button class="btn btn-primary btn-sm" onclick="saveSettings()">
+        💾 Simpan Pengaturan
+      </button>
+    </div>
+
+    <div class="divider"></div>
+
+    <div class="section">
+      <button class="btn btn-danger btn-sm" onclick="clearAll()">
+        🗑️ Hapus Semua Data
+      </button>
+    </div>
+  </div>
+</aside>
+
+<!-- MAIN -->
+<main class="main">
+  <header class="chat-header">
+    <div class="chat-header-left">
+      <button class="menu-toggle" onclick="toggleSidebar()">☰</button>
+      <div>
+        <div class="chat-title">Ollama Assistant</div>
+        <div class="chat-subtitle" id="chatSubtitle">Siap membantu Anda</div>
+      </div>
+    </div>
+    <span class="model-badge" id="modelBadge">belum ada model</span>
+  </header>
+
+  <div class="chat-messages" id="chatMessages">
+    <div class="welcome-screen" id="welcomeScreen">
+      <div class="welcome-icon">🦙</div>
+      <h1 class="welcome-title">Halo, ada yang bisa saya bantu?</h1>
+      <p class="welcome-text">
+        Pastikan Ollama sudah berjalan di komputer Anda (<code>ollama serve</code>).
+        Klik "Cek Koneksi" lalu "Muat Ulang Model" di sidebar, pilih model, dan mulai percakapan.
+      </p>
+      <div class="suggestions">
+        <button class="suggestion" onclick="useSuggestion('Jelaskan apa itu kecerdasan buatan dengan bahasa sederhana')">
+          <span class="suggestion-icon">🧠</span>
+          Jelaskan apa itu kecerdasan buatan
+        </button>
+        <button class="suggestion" onclick="useSuggestion('Buatkan contoh kode Python untuk sorting list')">
+          <span class="suggestion-icon">💻</span>
+          Buatkan contoh kode Python
+        </button>
+        <button class="suggestion" onclick="useSuggestion('Tulis puisi tentang keindahan alam Indonesia')">
+          <span class="suggestion-icon">✍️</span>
+          Tulis puisi tentang alam
+        </button>
+        <button class="suggestion" onclick="useSuggestion('Apa tips produktivitas yang efektif?')">
+          <span class="suggestion-icon">🚀</span>
+          Tips produktivitas efektif
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div class="chat-input-area">
+    <div class="input-container">
+      <textarea 
+        class="chat-input" 
+        id="chatInput" 
+        placeholder="Ketik pesan Anda di sini..."
+        rows="1"
+      ></textarea>
+      <button class="send-btn" id="sendBtn" onclick="sendMessage()" disabled>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="22" y1="2" x2="11" y2="13"/>
+          <polygon points="22 2 15 22 11 13 2 9 22 2"/>
+        </svg>
+      </button>
+    </div>
+    <div class="input-footer">
+      <span id="charCount">0 karakter</span>
+      <button class="clear-btn" onclick="clearChat()">
+        🗑️ Bersihkan Chat
+      </button>
+    </div>
+  </div>
+</main>
+
+<!-- TOAST -->
+<div class="toast" id="toast">
+  <span id="toastMessage"></span>
+</div>
+
+<script>
+// ===== STATE =====
+let chatHistory = [];
+let isProcessing = false;
+let selectedModel = '';
+let availableModels = [];
+
+// ===== LOAD FROM LOCALSTORAGE =====
+function loadSavedData() {
+  const savedUrl = localStorage.getItem('ollama_url');
+  const savedPrompt = localStorage.getItem('system_prompt');
+  const savedModel = localStorage.getItem('ollama_model');
+  const savedTemp = localStorage.getItem('temperature');
+  const savedCtx = localStorage.getItem('num_ctx');
+
+  if (savedUrl) document.getElementById('baseUrl').value = savedUrl;
+  if (savedPrompt) document.getElementById('systemPrompt').value = savedPrompt;
+  if (savedTemp) {
+    document.getElementById('temperature').value = savedTemp;
+    document.getElementById('tempValue').textContent = savedTemp;
+  }
+  if (savedCtx) document.getElementById('numCtx').value = savedCtx;
+  if (savedModel) {
+    selectedModel = savedModel;
+    document.getElementById('modelBadge').textContent = savedModel;
+  }
+}
+
+function getBaseUrl() {
+  return document.getElementById('baseUrl').value.trim().replace(/\/+$/, '');
+}
+
+// ===== KONEKSI =====
+async function checkConnection() {
+  const badge = document.getElementById('connStatus');
+  const text = document.getElementById('connStatusText');
+  const url = getBaseUrl();
+  if (!url) { showToast('Masukkan Base URL', 'error'); return; }
+
+  badge.className = 'status-badge checking';
+  text.textContent = 'Mengecek...';
+  localStorage.setItem('ollama_url', url);
+
+  try {
+    const res = await fetch(url + '/api/tags', { method: 'GET' });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+    badge.className = 'status-badge connected';
+    text.textContent = 'Terhubung (' + (data.models ? data.models.length : 0) + ' model)';
+    showToast('Terhubung ke Ollama!', 'success');
+    loadModels();
+  } catch (e) {
+    badge.className = 'status-badge error';
+    text.textContent = 'Gagal terhubung';
+    showToast('Gagal terhubung: ' + e.message, 'error');
+  }
+}
+
+// ===== MODEL =====
+async function loadModels() {
+  const url = getBaseUrl();
+  const list = document.getElementById('modelList');
+  list.innerHTML = '<div class="model-empty">Memuat model...</div>';
+
+  try {
+    const res = await fetch(url + '/api/tags');
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+    availableModels = data.models || [];
+
+    if (availableModels.length === 0) {
+      list.innerHTML = '<div class="model-empty">Tidak ada model. Jalankan: <code>ollama pull llama3</code></div>';
+      return;
+    }
+
+    list.innerHTML = '';
+    availableModels.forEach(m => {
+      const item = document.createElement('div');
+      item.className = 'model-item' + (m.name === selectedModel ? ' active' : '');
+      const size = m.size ? formatSize(m.size) : '';
+      item.innerHTML = `<span>${m.name}</span>${size ? `<span class="model-size">${size}</span>` : ''}`;
+      item.onclick = () => selectModel(m.name);
+      list.appendChild(item);
+    });
+
+    // Auto-select first model if none selected
+    if (!selectedModel && availableModels.length > 0) {
+      selectModel(availableModels[0].name);
+    }
+  } catch (e) {
+    list.innerHTML = '<div class="model-empty">Gagal memuat model. Cek koneksi.</div>';
+  }
+}
+
+function formatSize(bytes) {
+  if (bytes >= 1e9) return (bytes / 1e9).toFixed(1) + ' GB';
+  if (bytes >= 1e6) return (bytes / 1e6).toFixed(0) + ' MB';
+  return (bytes / 1e3).toFixed(0) + ' KB';
+}
+
+function selectModel(name) {
+  selectedModel = name;
+  localStorage.setItem('ollama_model', name);
+  document.getElementById('modelBadge').textContent = name;
+  document.querySelectorAll('.model-item').forEach(el => {
+    el.classList.toggle('active', el.querySelector('span').textContent === name);
+  });
+  showToast('Model dipilih: ' + name, 'success');
+}
+
+// ===== SETTINGS =====
+function saveSettings() {
+  const prompt = document.getElementById('systemPrompt').value;
+  const temp = document.getElementById('temperature').value;
+  const ctx = document.getElementById('numCtx').value;
+
+  localStorage.setItem('system_prompt', prompt);
+  localStorage.setItem('temperature', temp);
+  localStorage.setItem('num_ctx', ctx);
+  showToast('Pengaturan berhasil disimpan!', 'success');
+}
+
+// ===== SIDEBAR =====
+function toggleSidebar() {
+  document.getElementById('sidebar').classList.toggle('open');
+  document.getElementById('overlay').classList.toggle('show');
+}
+
+// ===== SUGGESTIONS =====
+function useSuggestion(text) {
+  document.getElementById('chatInput').value = text;
+  updateSendButton();
+  sendMessage();
+}
+
+// ===== INPUT =====
+const chatInput = document.getElementById('chatInput');
+const sendBtn = document.getElementById('sendBtn');
+
+chatInput.addEventListener('input', function() {
+  this.style.height = 'auto';
+  this.style.height = Math.min(this.scrollHeight, 150) + 'px';
+  document.getElementById('charCount').textContent = this.value.length + ' karakter';
+  updateSendButton();
+});
+
+chatInput.addEventListener('keydown', function(e) {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    if (!sendBtn.disabled) sendMessage();
+  }
+});
+
+function updateSendButton() {
+  sendBtn.disabled = !chatInput.value.trim() || isProcessing;
+}
+
+document.getElementById('temperature').addEventListener('input', function() {
+  document.getElementById('tempValue').textContent = this.value;
+});
+
+// ===== CHAT =====
+async function sendMessage() {
+  const text = chatInput.value.trim();
+  if (!text || isProcessing) return;
+
+  if (!selectedModel) {
+    showToast('Pilih model terlebih dahulu di sidebar!', 'error');
+    return;
+  }
+
+  const welcome = document.getElementById('welcomeScreen');
+  if (welcome) welcome.remove();
+
+  addMessage('user', text);
+  chatInput.value = '';
+  chatInput.style.height = 'auto';
+  document.getElementById('charCount').textContent = '0 karakter';
+  updateSendButton();
+
+  chatHistory.push({ role: 'user', content: text });
+
+  isProcessing = true;
+  updateSendButton();
+  document.getElementById('chatSubtitle').textContent = 'Sedang mengetik...';
+
+  const messagesEl = document.getElementById('chatMessages');
+  const assistantDiv = document.createElement('div');
+  assistantDiv.className = 'message assistant';
+  assistantDiv.innerHTML = `
+    <div class="avatar">🦙</div>
+    <div class="bubble"><div class="typing-indicator"><span></span><span></span><span></span></div></div>
+  `;
+  messagesEl.appendChild(assistantDiv);
+  messagesEl.scrollTop = messagesEl.scrollHeight;
+  const bubbleEl = assistantDiv.querySelector('.bubble');
+
+  try {
+    const fullText = await streamChat(bubbleEl);
+    chatHistory.push({ role: 'assistant', content: fullText });
+  } catch (e) {
+    bubbleEl.textContent = '❌ Error: ' + e.message;
+    showToast(e.message, 'error');
+  } finally {
+    isProcessing = false;
+    updateSendButton();
+    document.getElementById('chatSubtitle').textContent = 'Siap membantu Anda';
+  }
+}
+
+function addMessage(role, content) {
+  const messages = document.getElementById('chatMessages');
+  const div = document.createElement('div');
+  div.className = 'message ' + role;
+  const avatar = role === 'user' ? '👤' : '🦙';
+  div.innerHTML = `
+    <div class="avatar">${avatar}</div>
+    <div class="bubble">${formatMessage(content)}</div>
+  `;
+  messages.appendChild(div);
+  messages.scrollTop = messages.scrollHeight;
+}
+
+function formatMessage(text) {
+  let html = text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+  html = html.replace(/```(\w*)\n?([\s\S]*?)```/g, '<pre><code>$2</code></pre>');
+  html = html.replace(/`([^`]+)`/g, '<code>$1</code>');
+  html = html.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+  html = html.replace(/\n/g, '<br>');
+  return html;
+}
+
+// ===== STREAMING CHAT =====
+async function streamChat(bubbleEl) {
+  const url = getBaseUrl() + '/api/chat';
+  const systemPrompt = document.getElementById('systemPrompt').value.trim();
+  const temperature = parseFloat(document.getElementById('temperature').value);
+  const numCtx = parseInt(document.getElementById('numCtx').value) || 4096;
+
+  const messages = [];
+  if (systemPrompt) messages.push({ role: 'system', content: systemPrompt });
+  messages.push(...chatHistory);
+
+  const body = {
+    model: selectedModel,
+    messages: messages,
+    stream: true,
+    options: {
+      temperature: temperature,
+      num_ctx: numCtx
+    }
+  };
+
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body)
+  });
+
+  if (!res.ok) {
+    let msg = 'HTTP ' + res.status;
+    try {
+      const err = await res.json();
+      if (err.error) msg = err.error;
+    } catch (e) {}
+    throw new Error(msg);
+  }
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  let fullText = '';
+  let firstChunk = true;
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+
+    buffer += decoder.decode(value, { stream: true });
+    const lines = buffer.split('\n');
+    buffer = lines.pop() || '';
+
+    for (const line of lines) {
+      const trimmed = line.trim();
+      if (!trimmed) continue;
+      try {
+        const json = JSON.parse(trimmed);
+        if (json.message && json.message.content) {
+          if (firstChunk) {
+            bubbleEl.innerHTML = '';
+            firstChunk = false;
+          }
+          fullText += json.message.content;
+          bubbleEl.innerHTML = formatMessage(fullText);
+          const messagesEl = document.getElementById('chatMessages');
+          messagesEl.scrollTop = messagesEl.scrollHeight;
+        }
+        if (json.done) break;
+      } catch (e) {
+        // ignore parse errors on partial lines
+      }
+    }
+  }
+
+  if (firstChunk) {
+    bubbleEl.textContent = '(tidak ada respons)';
+  }
+
+  return fullText;
+}
+
+// ===== CLEAR =====
+function clearChat() {
+  chatHistory = [];
+  const messages = document.getElementById('chatMessages');
+  messages.innerHTML = `
+    <div class="welcome-screen" id="welcomeScreen">
+      <div class="welcome-icon">🦙</div>
+      <h1 class="welcome-title">Halo, ada yang bisa saya bantu?</h1>
+      <p class="welcome-text">
+        Pastikan Ollama sudah berjalan di komputer Anda (<code>ollama serve</code>).
+        Klik "Cek Koneksi" lalu "Muat Ulang Model" di sidebar, pilih model, dan mulai percakapan.
+      </p>
+      <div class="suggestions">
+        <button class="suggestion" onclick="useSuggestion('Jelaskan apa itu kecerdasan buatan dengan bahasa sederhana')">
+          <span class="suggestion-icon">🧠</span>
+          Jelaskan apa itu kecerdasan buatan
+        </button>
+        <button class="suggestion" onclick="useSuggestion('Buatkan contoh kode Python untuk sorting list')">
+          <span class="suggestion-icon">💻</span>
+          Buatkan contoh kode Python
+        </button>
+        <button class="suggestion" onclick="useSuggestion('Tulis puisi tentang keindahan alam Indonesia')">
+          <span class="suggestion-icon">✍️</span>
+          Tulis puisi tentang alam
+        </button>
+        <button class="suggestion" onclick="useSuggestion('Apa tips produktivitas yang efektif?')">
+          <span class="suggestion-icon">🚀</span>
+          Tips produktivitas efektif
+        </button>
+      </div>
+    </div>
+  `;
+  showToast('Chat dibersihkan', 'success');
+}
+
+function clearAll() {
+  if (!confirm('Hapus semua data termasuk pengaturan dan model terpilih?')) return;
+  localStorage.clear();
+  selectedModel = '';
+  document.getElementById('baseUrl').value = 'http://localhost:11434';
+  document.getElementById('systemPrompt').value = 'Kamu adalah asisten AI yang membantu, ramah, dan menjawab dalam Bahasa Indonesia yang baik dan benar.';
+  document.getElementById('temperature').value = 0.7;
+  document.getElementById('tempValue').textContent = '0.7';
+  document.getElementById('numCtx').value = 4096;
+  document.getElementById('modelBadge').textContent = 'belum ada model';
+  document.getElementById('connStatus').className = 'status-badge';
+  document.getElementById('connStatusText').textContent = 'Belum dicek';
+  document.getElementById('modelList').innerHTML = '<div class="model-empty">Klik "Muat Ulang Model" untuk melihat model</div>';
+  clearChat();
+  showToast('Semua data dihapus', 'success');
+}
+
+// ===== TOAST =====
+let toastTimeout;
+function showToast(message, type = '') {
+  const toast = document.getElementById('toast');
+  const msgEl = document.getElementById('toastMessage');
+  msgEl.textContent = message;
+  toast.className = 'toast show ' + type;
+  clearTimeout(toastTimeout);
+  toastTimeout = setTimeout(() => {
+    toast.classList.remove('show');
+  }, 3000);
+}
+
+// ===== INIT =====
+loadSavedData();
+</script>
+</body>
+</html>
